@@ -26,6 +26,7 @@ import PermissionManagement from './pages/admin/PermissionManagement';
 import ActivityLog from './pages/admin/ActivityLog';
 import AuditLog from './pages/admin/AuditLog';
 import DatabaseBackup from './pages/admin/DatabaseBackup';
+import ApiKeyManagement from './pages/admin/ApiKeyManagement';
 
 // Lazy-loaded Pages (loaded on-demand with their vendor chunks)
 const MapDistribution = React.lazy(() => import('./pages/admin/MapDistribution'));
@@ -87,6 +88,8 @@ const App: React.FC = () => {
               <Route path="audit-logs" element={<ProtectedRoute requirePermission="AUDIT_LOG_READ"><AuditLog /></ProtectedRoute>} />
               <Route path="notifications" element={<ProtectedRoute requirePermission="NOTIFICATIONS_READ"><NotificationsList /></ProtectedRoute>} />
               <Route path="notifications/:id" element={<ProtectedRoute requirePermission="NOTIFICATIONS_READ"><NotificationDetail /></ProtectedRoute>} />
+              <Route path="api-keys" element={<ProtectedRoute requirePermission="API_KEYS_READ"><ApiKeyManagement /></ProtectedRoute>} />
+              <Route path="api-keys/docs" element={<ProtectedRoute requirePermission="API_KEYS_READ"><ApiKeyManagement /></ProtectedRoute>} />
               <Route path="backup" element={<DatabaseBackup />} />
             </Route>
             
