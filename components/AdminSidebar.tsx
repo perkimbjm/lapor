@@ -20,7 +20,8 @@ import {
   Key,
   Activity,
   Bell,
-  HardDriveDownload
+  HardDriveDownload,
+  KeyRound
 } from 'lucide-react';
 import { useTheme } from './ThemeContext';
 import { useAuth } from './AuthContext';
@@ -52,6 +53,7 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({ isCollapsed, onToggleCollap
     { name: 'Manajemen Izin', path: '/admin/permissions', icon: <Key size={20} />, permission: 'PERMISSIONS_READ' },
     { name: 'Audit Log', path: '/admin/audit-logs', icon: <Activity size={20} />, permission: 'AUDIT_LOG_READ' },
     { name: 'Notifikasi', path: '/admin/notifications', icon: <Bell size={20} />, permission: 'NOTIFICATIONS_READ' },
+    { name: 'API Key', path: '/admin/api-keys', icon: <KeyRound size={20} />, permission: 'API_KEYS_READ' },
   ];
 
   const superAdminItems = [

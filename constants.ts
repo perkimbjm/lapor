@@ -14,7 +14,7 @@ export const COST_BY_CATEGORY = [
 export type FeatureId =
   | 'DASHBOARD' | 'COMPLAINTS' | 'MAP' | 'INVENTORY' | 'EQUIPMENT'
   | 'WORKFORCE' | 'REPORTS' | 'CMS' | 'USERS' | 'ROLES'
-  | 'PERMISSIONS' | 'NOTIFICATIONS' | 'AUDIT_LOG';
+  | 'PERMISSIONS' | 'NOTIFICATIONS' | 'AUDIT_LOG' | 'API_KEYS';
 
 export type ActionId =
   | 'read' | 'create' | 'update' | 'delete'
@@ -50,6 +50,7 @@ export const FEATURES: FeatureDefinition[] = [
   { id: 'PERMISSIONS',   name: 'Manajemen Izin' },
   { id: 'NOTIFICATIONS', name: 'Notifikasi' },
   { id: 'AUDIT_LOG',     name: 'Audit Log' },
+  { id: 'API_KEYS',      name: 'API Key' },
 ];
 
 export const ACTIONS: ActionDefinition[] = [
