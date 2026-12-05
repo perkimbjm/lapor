@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ShieldCheck, CheckCircle2, Camera, ClipboardCheck, Activity, Search } from 'lucide-react';
+import { ArrowRight, ShieldCheck, CheckCircle2, Camera, ClipboardCheck, Activity, Search, XCircle } from 'lucide-react';
 import PublicNavbar from '../../components/PublicNavbar';
 import { supabase } from '../../src/supabase';
 import { ComplaintStatus } from '../../types';
@@ -10,7 +10,8 @@ const LandingPage: React.FC = () => {
   const [stats, setStats] = useState({
     total: 40,
     processing: 10,
-    completed: 30
+    completed: 30,
+    rejected: 0
   });
   const [config, setConfig] = useState({
     heroTitle: 'Jalan Mantap,',
@@ -57,10 +58,16 @@ const LandingPage: React.FC = () => {
         .select('*', { count: 'exact', head: true })
         .eq('status', ComplaintStatus.COMPLETED);
 
+      const { count: rejected } = await supabase
+        .from('complaints')
+        .select('*', { count: 'exact', head: true })
+        .eq('status', ComplaintStatus.REJECTED);
+
       setStats({
         total: total || 0,
         processing: processing || 0,
-        completed: completed || 0
+        completed: completed || 0,
+        rejected: rejected || 0
       });
     } catch (error) {
       console.error("Error fetching content:", error);
@@ -129,11 +136,12 @@ const LandingPage: React.FC = () => {
           </div>
 
           {/* Stats Section */}
-          <div className="mt-24 grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto animate-in fade-in slide-in-from-bottom-20 duration-1000 delay-300">
+          <div className="mt-24 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 max-w-6xl mx-auto animate-in fade-in slide-in-from-bottom-20 duration-1000 delay-300">
             {[
               { label: 'Laporan Masuk', value: stats.total.toLocaleString(), icon: <Search className="text-blue-600" size={24} /> },
               { label: 'Sedang Diproses', value: stats.processing.toLocaleString(), icon: <Activity className="text-blue-600" size={24} /> },
-              { label: 'Selesai Dikerjakan', value: stats.completed.toLocaleString(), icon: <CheckCircle2 className="text-blue-600" size={24} /> }
+              { label: 'Selesai Dikerjakan', value: stats.completed.toLocaleString(), icon: <CheckCircle2 className="text-blue-600" size={24} /> },
+              { label: 'Tidak diterima', value: stats.rejected.toLocaleString(), icon: <XCircle className="text-blue-600" size={24} /> }
             ].map((stat, idx) => (
               <div key={idx} className="bg-white/40 dark:bg-slate-900/40 backdrop-blur-xl border border-white/20 dark:border-slate-800/50 p-6 rounded-3xl shadow-xl flex items-center gap-6 group hover:scale-105 transition-transform duration-300">
                 <div className="h-14 w-14 bg-blue-50 dark:bg-blue-900/30 rounded-2xl flex items-center justify-center shadow-inner">
