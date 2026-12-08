@@ -14,6 +14,12 @@ import {
   Truck, FileText, Map as MapIcon, ChevronDown, TriangleAlert
 } from 'lucide-react';
 import { isValidBjmLat, isValidBjmLng } from '../../src/lib/coordUtils';
+import {
+  BAJALANAN_DATASETS, BAJALANAN_LABELS, BajalananDataset, KONDISI_COLORS, fetchBajalananDataset,
+} from '../../src/lib/bajalanan';
+import {
+  InfraData, InfraVisibility, registerInfraInteractions, syncInfraLayers,
+} from '../../src/lib/bajalananLayers';
 
 // ── Basemaps ──────────────────────────────────────────────────────────────────
 
@@ -431,6 +437,14 @@ const MapDistribution: React.FC = () => {
   const [invalidMarkers, setInvalidMarkers] = useState<{ ticket_number: string; lat: number; lng: number }[]>([]);
   const [showInvalidPanel, setShowInvalidPanel] = useState(true);
 
+  // ── Data Bajalanan (ruas jalan & jembatan) ────────────────────────────────
+  const [infraData, setInfraData] = useState<InfraData>({ ruas_jalan: null, jembatan: null });
+  const [infraVisible, setInfraVisible] = useState<InfraVisibility>({ ruas_jalan: true, jembatan: true });
+  const [infraLoading, setInfraLoading] = useState(true);
+  const [infraErrors, setInfraErrors] = useState<Partial<Record<BajalananDataset, string>>>({});
+  const infraRef = useRef({ data: infraData, visible: infraVisible });
+  infraRef.current = { data: infraData, visible: infraVisible };
+
   useEffect(() => { setPageTitle('Peta Sebaran Kerusakan'); }, [setPageTitle]);
 
   // ── Fetch minimal marker data ──────────────────────────────────────────────
@@ -466,6 +480,33 @@ const MapDistribution: React.FC = () => {
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [fetchMarkers]);
+
+  // ── Fetch data Bajalanan (sekali saat halaman dibuka) ─────────────────────
+  useEffect(() => {
+    let cancelled = false;
+    Promise.allSettled(BAJALANAN_DATASETS.map(fetchBajalananDataset)).then(results => {
+      if (cancelled) return;
+      const nextData: InfraData = { ruas_jalan: null, jembatan: null };
+      const nextErrors: Partial<Record<BajalananDataset, string>> = {};
+      results.forEach((r, i) => {
+        const ds = BAJALANAN_DATASETS[i];
+        if (r.status === 'fulfilled') nextData[ds] = r.value;
+        else {
+          console.error(r.reason);
+          nextErrors[ds] = r.reason instanceof Error ? r.reason.message : 'Gagal memuat data';
+        }
+      });
+      setInfraData(nextData);
+      setInfraErrors(nextErrors);
+      setInfraLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  // ── Sinkronkan layer Bajalanan dengan data & toggle ───────────────────────
+  useEffect(() => {
+    if (map.current) syncInfraLayers(map.current, infraData, infraVisible);
+  }, [infraData, infraVisible]);
 
   // ── Lazy fetch detail on marker click ─────────────────────────────────────
   useEffect(() => {
@@ -514,6 +555,11 @@ const MapDistribution: React.FC = () => {
       instance.addControl(new maplibregl.NavigationControl(), 'top-right');
       instance.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
       instance.on('load', () => instance.resize());
+      // style.load juga terpicu setelah ganti basemap (setStyle) → pasang ulang layer.
+      instance.on('style.load', () => {
+        syncInfraLayers(instance, infraRef.current.data, infraRef.current.visible);
+      });
+      registerInfraInteractions(instance);
       instance.on('error', (e) => {
         console.error('Map error:', e);
         setError('Gagal memuat peta');
@@ -552,7 +598,7 @@ const MapDistribution: React.FC = () => {
         },
       },
       layers: [{ id: 'osm', type: 'raster', source: 'osm' }],
-    } as maplibregl.StyleSpecification);
+    } as maplibregl.StyleSpecification, { diff: false }); // diff:false → style.load terpicu, layer Bajalanan dipasang ulang
   }, []);
 
   // ── Re-render markers when data / filters / selection change ──────────────
@@ -609,6 +655,10 @@ const MapDistribution: React.FC = () => {
       next.has(st) ? next.delete(st) : next.add(st);
       return next;
     });
+  };
+
+  const toggleInfra = (ds: BajalananDataset) => {
+    setInfraVisible(prev => ({ ...prev, [ds]: !prev[ds] }));
   };
 
   const handleClosePanel = () => {
@@ -668,6 +718,38 @@ const MapDistribution: React.FC = () => {
               {STATUS_LABELS[st]}
             </button>
           ))}
+
+          <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 ml-3 mr-1">Bajalanan</span>
+          {BAJALANAN_DATASETS.map(ds => {
+            const count = infraData[ds]?.features.length;
+            const failed = !!infraErrors[ds];
+            return (
+              <button
+                key={ds}
+                onClick={() => toggleInfra(ds)}
+                disabled={infraLoading || failed}
+                title={infraErrors[ds] ?? `Tampilkan/sembunyikan layer ${BAJALANAN_LABELS[ds]}`}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all disabled:cursor-not-allowed ${
+                  failed
+                    ? 'bg-red-50 dark:bg-red-900/20 text-red-500 border-red-200 dark:border-red-800'
+                    : infraVisible[ds] && !infraLoading
+                      ? 'bg-indigo-600 text-white border-transparent'
+                      : 'bg-white dark:bg-slate-800 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-600'
+                }`}
+              >
+                {infraLoading
+                  ? <Loader2 size={12} className="animate-spin" />
+                  : failed
+                    ? <AlertCircle size={12} />
+                    : ds === 'ruas_jalan'
+                      ? <span className="w-3 h-0.5 rounded-full bg-current inline-block" />
+                      : <span className="w-2.5 h-2.5 rounded-full border-2 border-current inline-block" />
+                }
+                {BAJALANAN_LABELS[ds]}
+                {count != null && <span className="opacity-75 font-semibold">({count})</span>}
+              </button>
+            );
+          })}
         </div>
 
         <div className="flex items-center gap-2">
@@ -778,8 +860,23 @@ const MapDistribution: React.FC = () => {
                 ))}
               </div>
 
+              {(infraVisible.ruas_jalan || infraVisible.jembatan) && (infraData.ruas_jalan || infraData.jembatan) && (
+                <>
+                  <p className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-4 mb-2">Kondisi (Bajalanan)</p>
+                  <div className="space-y-1.5">
+                    {Object.entries(KONDISI_COLORS).map(([k, color]) => (
+                      <div key={k} className="flex items-center gap-2.5">
+                        <span className="w-4 h-1 rounded-full shrink-0" style={{ backgroundColor: color }} />
+                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 capitalize">{k}</span>
+                      </div>
+                    ))}
+                    <p className="text-[10px] text-slate-400 dark:text-slate-500 pt-1">Garis = ruas jalan, titik = jembatan</p>
+                  </div>
+                </>
+              )}
+
               <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-700 text-[10px] text-slate-400 dark:text-slate-500 leading-relaxed">
-                Klik marker untuk detail.<br />
+                Klik marker/garis untuk detail.<br />
                 Tanpa koordinat tidak ditampilkan.
               </div>
             </div>

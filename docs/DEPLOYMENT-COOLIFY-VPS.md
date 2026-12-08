@@ -16,7 +16,7 @@ Sebelum deploy, pahami bentuk aplikasi Anda — ini menentukan cara deploy-nya:
 | Komponen | Teknologi | Catatan deploy |
 |---|---|---|
 | Frontend | **Vite + React 19 SPA** (TypeScript, Tailwind v4, PWA) | Di-*build* jadi file statis (`dist/`). Bukan Node server. |
-| Database & Backend | **Supabase** (Postgres + Auth + Storage + Edge Functions) | 2 Edge Function (`notify-new-complaint`, `public-api`) + 6 migrasi SQL |
+| Database & Backend | **Supabase** (Postgres + Auth + Storage + Edge Functions) | 3 Edge Function (`notify-new-complaint`, `public-api`, `bajalanan`) + 6 migrasi SQL |
 | Env (build-time) | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SITE_URL`, `VITE_SUPERADMIN_EMAIL`, `GEMINI_API_KEY` | Variabel `VITE_*` "dibakar" ke bundle saat **build**, bukan runtime |
 
 **Konsekuensi penting:**
@@ -336,6 +336,12 @@ Tidak ada yang perlu dibuat di Coolify. Cukup:
    # deploy edge functions
    supabase functions deploy notify-new-complaint
    supabase functions deploy public-api
+   supabase functions deploy bajalanan
+
+   # secret integrasi Bajalanan (layer ruas jalan & jembatan di Peta Sebaran).
+   # WAJIB diset di Supabase, BUKAN di env Coolify: frontend statis tidak boleh
+   # memegang key ini, Edge Function `bajalanan` yang memakainya.
+   supabase secrets set BAJALANAN_KEY=isi_key_anda
    ```
 
 3. Di Supabase Dashboard → **Authentication → URL Configuration**, tambahkan domain
